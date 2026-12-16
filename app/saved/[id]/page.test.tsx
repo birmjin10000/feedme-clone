@@ -52,7 +52,7 @@ const ROW = {
   saved_at: "2026-12-16T03:00:00+00:00",
 };
 
-async function open(id = "a1") {
+async function open(id = "64f708e0-c6a4-48b5-8f7e-cf11f733880e") {
   const ui = await SavedArticlePage({ params: Promise.resolve({ id }) });
   render(<Toaster>{ui}</Toaster>);
 }
@@ -90,9 +90,13 @@ describe("저장한 글 열기", () => {
     await expect(open("someone-elses")).rejects.toThrow("NOT_FOUND");
   });
 
+  test("UUID 형식이 아닌 주소는 DB를 거치지 않고 찾을 수 없음으로 처리한다 (기준 6, 없는 주소)", async () => {
+    await expect(open("not-a-uuid")).rejects.toThrow("NOT_FOUND");
+  });
+
   test("로그인하지 않았으면 로그인 화면으로 보낸다", async () => {
     getClaims.mockResolvedValue({ data: { claims: null } });
-    await expect(open()).rejects.toThrow("REDIRECT:/auth/login?next=/saved/a1");
+    await expect(open()).rejects.toThrow("REDIRECT:/auth/login?next=/saved/64f708e0-c6a4-48b5-8f7e-cf11f733880e");
   });
 });
 
