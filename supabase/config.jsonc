@@ -1,0 +1,16 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "feedme",
+
+  // `supabase config push`는 여기 선언한 항목만 호스티드 프로젝트에 반영한다.
+  // 로컬 스택(Docker)은 쓰지 않으므로 이 파일에는 Auth 설정 중 필요한 것만 둔다.
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+
+    "email": {
+      // 이메일 확인을 끄면 가입 즉시 로그인된다. 켜려면 /auth/confirm 콜백 라우트도 함께 만들어야 한다.
+      "enable_confirmations": false
+    }
+  }
+}
