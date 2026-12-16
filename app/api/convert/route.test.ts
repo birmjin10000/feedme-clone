@@ -43,6 +43,17 @@ describe("POST /api/convert", () => {
     expect(data.markdown).toContain("본문 문장입니다.");
   });
 
+  test("리디렉션을 따라간 최종 주소를 url로 돌려준다 (저장의 중복 판별 기준)", async () => {
+    vi.mocked(fetchPage).mockResolvedValueOnce({
+      html,
+      finalUrl: "https://blog.example.com/final",
+    });
+
+    const res = await post({ url: "https://short.example.com/x" });
+
+    expect((await res.json()).url).toBe("https://blog.example.com/final");
+  });
+
   test.each([{}, { url: 3 }, "not json", { url: "" }])(
     "요청 형식이 잘못되면 invalid_url이다 (%j)",
     async (body) => {

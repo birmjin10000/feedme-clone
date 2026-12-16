@@ -9,6 +9,8 @@ export type ConvertErrorCode =
   | "extract_failed";
 
 export type ConvertSuccess = {
+  /** 리디렉션을 따라간 최종 주소. 저장한 글의 중복 판별 기준이다. */
+  url: string;
   title: string;
   author: string;
   published: string;
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
     const extracted = await extractMarkdown(page.html, page.finalUrl);
     const data: ConvertSuccess = {
       ...extracted,
+      url: page.finalUrl,
       site: new URL(page.finalUrl).hostname,
     };
     return Response.json(data);

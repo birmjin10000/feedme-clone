@@ -1,17 +1,18 @@
 "use client";
 
 import { CircleAlertIcon, LinkIcon, RefreshCwIcon, XIcon } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { ConvertErrorCode, ConvertSuccess } from "@/app/api/convert/route";
 import {
   ExportPanel,
   type PromptChoice,
 } from "@/components/export-panel";
-import { MarkdownView } from "@/components/markdown-view";
+import { ArticleResult } from "@/components/article-result";
+import { SaveArticle } from "@/components/save-article";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldError } from "@/components/ui/field";
 import {
   InputGroup,
@@ -54,12 +55,6 @@ const ERROR_COPY: Record<
 
 const INVALID_URL_MESSAGE = "올바른 주소가 아닙니다. 예: https://example.com/article";
 
-function formatPublished(value: string): string {
-  const date = new Date(value);
-  if (!value || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
-}
-
 export function Converter() {
   const [input, setInput] = useState("");
   const [fieldError, setFieldError] = useState(false);
@@ -70,6 +65,15 @@ export function Converter() {
   const requestId = useRef(0);
 
   const loading = status.kind === "loading";
+
+  // 로그인 뒤 돌아오면 ?url=로 넘어온 주소를 다시 변환한다. 저장은 사용자가 다시 눌러야 한다.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    const url = new URLSearchParams(window.location.search).get("url");
+    if (url) void convert(url);
+  }, []);
 
   async function convert(raw: string) {
     const normalized = normalizeUrl(raw);
@@ -200,55 +204,24 @@ export function Converter() {
       {loading && <LoadingResult />}
 
       {status.kind === "done" && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <Result doc={status.doc} />
-          <ExportPanel
-            title={status.doc.title}
-            markdown={status.doc.markdown}
-            promptChoice={promptChoice}
-            onPromptChoiceChange={setPromptChoice}
-            customPrompt={customPrompt}
-            onCustomPromptChange={setCustomPrompt}
-          />
+        <div className="flex flex-col gap-3">
+          <div className="flex justify-end">
+            <SaveArticle key={status.doc.url} doc={status.doc} />
+          </div>
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <ArticleResult doc={status.doc} />
+            <ExportPanel
+              title={status.doc.title}
+              markdown={status.doc.markdown}
+              promptChoice={promptChoice}
+              onPromptChoiceChange={setPromptChoice}
+              customPrompt={customPrompt}
+              onCustomPromptChange={setCustomPrompt}
+            />
+          </div>
         </div>
       )}
     </div>
-  );
-}
-
-function Result({ doc }: { doc: ConvertSuccess }) {
-  const published = formatPublished(doc.published);
-  return (
-    <article aria-labelledby="doc-title">
-    <Card>
-      <CardHeader className="border-b">
-        <p className="text-sm text-muted-foreground">{doc.site}</p>
-        <h2 id="doc-title" className="font-heading text-xl leading-snug font-semibold text-balance">
-          {doc.title}
-        </h2>
-        <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
-          {doc.author && (
-            <>
-              <span data-slot="doc-author" className="font-medium text-foreground">
-                {doc.author}
-              </span>
-              <span aria-hidden>·</span>
-            </>
-          )}
-          {published && (
-            <>
-              <span>{published}</span>
-              <span aria-hidden>·</span>
-            </>
-          )}
-          <span>{doc.wordCount.toLocaleString("ko-KR")} 단어</span>
-        </p>
-      </CardHeader>
-      <CardContent>
-        <MarkdownView>{doc.markdown}</MarkdownView>
-      </CardContent>
-    </Card>
-    </article>
   );
 }
 
