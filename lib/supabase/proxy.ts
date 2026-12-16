@@ -1,8 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// 로그인 없이는 들어갈 수 없는 경로. 이 앱에서는 /settings 하나뿐이다.
-const PROTECTED_PATHS = ["/settings"];
+// 로그인 없이는 들어갈 수 없는 경로. /settings와 저장한 글(/saved)이다.
+const PROTECTED_PATHS = ["/settings", "/saved"];
 
 function isProtected(pathname: string) {
   return PROTECTED_PATHS.some(

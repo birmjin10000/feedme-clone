@@ -4,8 +4,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Converter } from "@/components/converter";
 import { Toaster } from "@/components/ui/toast";
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
+const getClaims = vi.fn();
+const upsert = vi.fn();
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => ({ auth: { getClaims }, from: () => ({ upsert }) }),
+}));
+
 const LONG_BODY = `## 왜 도입했나\n\n${"가나다라마바사 ".repeat(5)}\n\n- 번들 412KB → 168KB`;
 const DOC = {
+  url: "https://blog.example.com/rsc",
   title: "RSC 도입 회고",
   author: "박지훈",
   published: "2026-11-28T00:00:00+09:00",
@@ -44,6 +54,10 @@ async function convertWith(url: string, doc: object = DOC) {
 }
 
 beforeEach(() => {
+  push.mockReset();
+  getClaims.mockReset();
+  upsert.mockReset();
+  window.history.replaceState({}, "", "/");
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
   writeText = vi.fn().mockResolvedValue(undefined);
@@ -361,5 +375,116 @@ describe("오류", () => {
     expect(await screen.findByRole("article")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+
+describe("저장", () => {
+  const SAVED_ROW = {
+    url: "https://blog.example.com/rsc",
+    title: "RSC 도입 회고",
+    author: "박지훈",
+    published: "2026-11-28T00:00:00+09:00",
+    site: "blog.example.com",
+    word_count: 1284,
+    markdown: LONG_BODY,
+  };
+
+  test("변환 전에는 저장 버튼이 없고 변환 결과에는 로그인 여부와 무관하게 보인다 (기준 1·4)", async () => {
+    getClaims.mockResolvedValue({ data: { claims: null } });
+    fetchMock.mockImplementation(() => respond(DOC));
+    const { input, convert } = setup();
+    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "https://blog.example.com/rsc" } });
+    fireEvent.click(convert());
+    await screen.findByRole("heading", { name: "RSC 도입 회고" });
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  test("로그인한 사용자가 저장하면 스냅샷을 URL 기준 upsert로 보내고 '저장됨'과 목록 링크가 나온다 (기준 1)", async () => {
+    getClaims.mockResolvedValue({ data: { claims: { sub: "u1" } } });
+    upsert.mockResolvedValue({ error: null });
+    await convertWith("https://blog.example.com/rsc");
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByText("저장됨")).toBeInTheDocument();
+    expect(upsert).toHaveBeenCalledWith(SAVED_ROW, { onConflict: "user_id,url" });
+    expect(screen.getByRole("link", { name: "저장한 글 보기" })).toHaveAttribute("href", "/saved");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  test("저장에 실패하면 오류를 알리고 변환 결과는 그대로 두며 다시 저장할 수 있다 (기준 1)", async () => {
+    getClaims.mockResolvedValue({ data: { claims: { sub: "u1" } } });
+    upsert.mockResolvedValueOnce({ error: { message: "boom" } });
+    await convertWith("https://blog.example.com/rsc");
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByText("저장하지 못했습니다")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "RSC 도입 회고" })).toBeInTheDocument();
+
+    upsert.mockResolvedValueOnce({ error: null });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("저장됨")).toBeInTheDocument();
+  });
+
+  test("로그인하지 않았으면 저장하지 않고 로그인 뒤 같은 URL로 돌아오는 경로로 보낸다 (기준 4)", async () => {
+    getClaims.mockResolvedValue({ data: { claims: null } });
+    await convertWith("https://blog.example.com/rsc");
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        "/auth/login?next=" + encodeURIComponent("/?url=" + encodeURIComponent(DOC.url)),
+      ),
+    );
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  test("다른 글을 새로 변환하면 '저장됨' 표시가 사라지고 다시 저장할 수 있다", async () => {
+    getClaims.mockResolvedValue({ data: { claims: { sub: "u1" } } });
+    upsert.mockResolvedValue({ error: null });
+    const { input, convert } = await convertWith("https://blog.example.com/rsc");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByText("저장됨");
+
+    fetchMock.mockImplementation(() =>
+      respond({ ...DOC, url: "https://blog.example.com/other", title: "다른 글" }),
+    );
+    fireEvent.change(input, { target: { value: "https://blog.example.com/other" } });
+    fireEvent.click(convert());
+
+    await screen.findByRole("heading", { name: "다른 글" });
+    expect(screen.queryByText("저장됨")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+});
+
+describe("로그인 뒤 복귀", () => {
+  test("주소의 ?url=을 입력란에 채워 자동으로 변환하되 저장은 하지 않는다 (기준 4)", async () => {
+    window.history.replaceState({}, "", "/?url=" + encodeURIComponent("https://blog.example.com/rsc"));
+    fetchMock.mockImplementation(() => respond(DOC));
+
+    setup();
+
+    expect(await screen.findByRole("heading", { name: "RSC 도입 회고" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/convert",
+      expect.objectContaining({ body: JSON.stringify({ url: "https://blog.example.com/rsc" }) }),
+    );
+    expect(screen.getByRole("textbox", { name: "웹 페이지 URL" })).toHaveValue(
+      "https://blog.example.com/rsc",
+    );
+    expect(upsert).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  test("?url=이 없으면 자동으로 변환하지 않는다", () => {
+    setup();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
