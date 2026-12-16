@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { FileTextIcon } from "lucide-react";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
@@ -40,15 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col break-keep">
         <Toaster>
           <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6">
-            <header className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[0.9375rem] font-semibold">
-                <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
-                  <FileTextIcon className="size-4" aria-hidden />
-                </span>
-                Feedme
-              </div>
-              <ThemeToggle />
-            </header>
+            <SiteHeader />
             <main className="flex flex-1 flex-col pb-16">{children}</main>
           </div>
         </Toaster>
