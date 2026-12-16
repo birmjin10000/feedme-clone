@@ -5,10 +5,14 @@ import { SavedArticleView } from "@/components/saved-article-view";
 import { getSavedArticle } from "@/lib/saved-articles";
 import { createClient } from "@/lib/supabase/server";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const metadata: Metadata = { title: "저장한 글 - Feedme" };
 
 export default async function SavedArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // id 열은 uuid라서 다른 형식을 DB에 보내면 오류가 난다. 없는 주소로 취급한다.
+  if (!UUID.test(id)) notFound();
   const supabase = await createClient();
 
   const { data } = await supabase.auth.getClaims();
