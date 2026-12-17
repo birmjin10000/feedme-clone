@@ -13,7 +13,13 @@ export type ArticleDoc = {
 function formatPublished(value: string): string {
   const date = new Date(value);
   if (!value || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
+  // 서버 렌더링과 브라우저가 같은 날짜를 그리도록 한국 시간으로 고정한다.
+  return date.toLocaleDateString("ko-KR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "Asia/Seoul",
+  });
 }
 
 /** 변환 결과와 저장한 글이 함께 쓰는 본문 카드. */
